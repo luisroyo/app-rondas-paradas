@@ -71,6 +71,10 @@ function removerFoto(id) {
     registroRemovido = obj; 
     registros = registros.filter(r => r.id !== id);
     
+    if (typeof marcarPdfPendente === 'function') {
+        marcarPdfPendente(obj.modo);
+    }
+    
     if (typeof deletarRegistroNuvem === 'function') {
         deletarRegistroNuvem(id);
     }
@@ -93,6 +97,9 @@ function mostrarToastDesfazer() {
 function desfazerRemocao() {
     if (registroRemovido) {
         registros.push(registroRemovido);
+        if (typeof marcarPdfPendente === 'function') {
+            marcarPdfPendente(registroRemovido.modo);
+        }
         if (typeof salvarRegistroNuvem === 'function') {
             salvarRegistroNuvem(registroRemovido);
         }
@@ -138,6 +145,10 @@ function salvarEdicao() {
     obj.horario = hor;
     obj.alertaConfirmado = false;
 
+    if (typeof marcarPdfPendente === 'function') {
+        marcarPdfPendente(obj.modo);
+    }
+
     if (typeof salvarRegistroNuvem === 'function') {
         salvarRegistroNuvem(obj);
     }
@@ -150,21 +161,69 @@ function salvarEdicao() {
 function limparFila() {
     const registrosAtuais = registros.filter(r => r.modo === modoAtual);
     if (registrosAtuais.length === 0) return;
-    
-    let confirmMsg = modoAtual === 'ronda' ? "Deseja apagar todas as fotos de RONDAS?" : "Deseja apagar todas as fotos de PARADAS?";
-    if (confirm(confirmMsg)) {
-        
-        const idsRemovidos = registros.filter(r => r.modo === modoAtual).map(r => r.id);
-        
-        registros = registros.filter(r => r.modo !== modoAtual);
-        
-        if (typeof deletarRegistroNuvem === 'function') {
-            idsRemovidos.forEach(id => deletarRegistroNuvem(id));
+
+    const modal = document.getElementById('modal-confirmar-limpeza');
+    const nomeModo = modoAtual === 'ronda' ? 'RONDAS' : 'PARADAS';
+    const qtd = registrosAtuais.length;
+    const pdfJaBaixado = typeof foiPdfBaixado === 'function' ? foiPdfBaixado(modoAtual) : false;
+
+    if (!modal) {
+        alert(`⚠️ ATENÇÃO: Antes de limpar os dados de ${nomeModo}, certifique-se de que você já baixou os relatórios em PDF!\n\nApós limpar a fila, todas as fotos e registros serão apagados e não será mais possível baixar o PDF.`);
+        if (confirm(`Deseja realmente apagar todas as ${qtd} foto(s) de ${nomeModo}?`)) {
+            confirmarLimpezaFila();
         }
-        
-        atualizarTela();
-        salvarDadosOffline(); 
+        return;
     }
+
+    const textoAlerta = document.getElementById('texto-alerta-limpeza');
+    if (textoAlerta) {
+        textoAlerta.innerHTML = `Você está prestes a apagar <strong>${qtd}</strong> registro(s)/foto(s) de <strong>${nomeModo}</strong>.<br><br>⚠️ <strong>Não esqueça de baixar os PDFs antes de limpar!</strong> Após apagar os dados, não será mais possível gerar ou baixar o PDF deste relatório.`;
+    }
+
+    const statusPdf = document.getElementById('status-pdf-limpeza');
+    if (statusPdf) {
+        if (pdfJaBaixado) {
+            statusPdf.className = 'alerta-limpeza-aviso-pdf alerta-pdf-ok';
+            statusPdf.innerHTML = `✅ O PDF de ${nomeModo} foi gerado recentemente, mas confirme se o arquivo foi salvo antes de limpar.`;
+        } else {
+            statusPdf.className = 'alerta-limpeza-aviso-pdf alerta-pdf-pendente';
+            statusPdf.innerHTML = `🚨 <strong>Atenção:</strong> Consta que o PDF de ${nomeModo} ainda <strong>não foi baixado</strong> após as últimas alterações!`;
+        }
+    }
+
+    modal.style.display = 'flex';
+}
+
+function fecharModalLimpeza() {
+    const modal = document.getElementById('modal-confirmar-limpeza');
+    if (modal) modal.style.display = 'none';
+}
+
+function baixarPdfAntesDeLimpar() {
+    fecharModalLimpeza();
+    if (typeof gerarPDF === 'function') {
+        gerarPDF();
+    }
+}
+
+function confirmarLimpezaFila() {
+    fecharModalLimpeza();
+    const registrosAtuais = registros.filter(r => r.modo === modoAtual);
+    if (registrosAtuais.length === 0) return;
+
+    const idsRemovidos = registrosAtuais.map(r => r.id);
+    registros = registros.filter(r => r.modo !== modoAtual);
+
+    if (typeof marcarPdfPendente === 'function') {
+        marcarPdfPendente(modoAtual);
+    }
+
+    if (typeof deletarRegistroNuvem === 'function') {
+        idsRemovidos.forEach(id => deletarRegistroNuvem(id));
+    }
+
+    atualizarTela();
+    salvarDadosOffline();
 }
 
 function alternarOrdenacao() {

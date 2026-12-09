@@ -108,6 +108,10 @@ function processarUmaImagem(src, nomeOriginal = 'imagem', dados = null) {
             
             registros.push(novoRegistro);
             
+            if (typeof marcarPdfPendente === 'function') {
+                marcarPdfPendente(novoRegistro.modo);
+            }
+            
             if (typeof salvarRegistroNuvem === 'function') {
                 salvarRegistroNuvem(novoRegistro);
             }

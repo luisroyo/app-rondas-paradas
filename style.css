@@ -164,3 +164,78 @@ body.dark-mode .card-foto.card-alerta-excedido {
     box-shadow: 0 0 10px rgba(234, 67, 53, 0.3);
 }
 
+/* Modal de Alerta ao Limpar Dados */
+.modal-alerta-limpeza {
+    width: 440px;
+    border-top: 5px solid #ea4335;
+}
+.alerta-limpeza-cabecalho {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+.alerta-limpeza-cabecalho h3 {
+    margin: 0;
+    color: #ea4335;
+    font-size: 18px;
+}
+.alerta-limpeza-icone {
+    font-size: 26px;
+    line-height: 1;
+}
+.alerta-limpeza-texto {
+    margin: 0 0 12px 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--cor-texto);
+}
+.alerta-limpeza-aviso-pdf {
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.4;
+    margin-bottom: 16px;
+}
+.alerta-pdf-pendente {
+    background: rgba(234, 67, 53, 0.12);
+    border: 1px solid rgba(234, 67, 53, 0.4);
+    color: #c5221f;
+}
+body.dark-mode .alerta-pdf-pendente {
+    background: rgba(234, 67, 53, 0.18);
+    color: #f28b82;
+}
+.alerta-pdf-ok {
+    background: rgba(251, 188, 5, 0.15);
+    border: 1px solid rgba(251, 188, 5, 0.45);
+    color: #8a6200;
+}
+body.dark-mode .alerta-pdf-ok {
+    background: rgba(251, 188, 5, 0.15);
+    color: #fdd663;
+}
+.alerta-limpeza-acoes {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.btn-pdf-modal {
+    background-color: #0f9d58 !important;
+}
+.btn-pdf-modal:hover {
+    background-color: #0b8043 !important;
+}
+.btn-cancelar-modal {
+    background-color: #666 !important;
+}
+.btn-cancelar-modal:hover {
+    background-color: #555 !important;
+}
+.btn-confirmar-limpeza {
+    background-color: #ea4335 !important;
+}
+.btn-confirmar-limpeza:hover {
+    background-color: #c5221f !important;
+}
+

@@ -209,6 +209,10 @@ function gerarPDF() {
     const supervisorNomeLimpo = supervisor.trim().replace(/\s+/g, '_');
     doc.save(`Relatorio_${supervisorNomeLimpo}_${modoAtual}_${dataHoje.replace(/\//g, '-')}.pdf`);
 
+    if (typeof marcarPdfBaixado === 'function') {
+        marcarPdfBaixado(modoAtual);
+    }
+
     // Integração silenciosa com a nuvem (Google Drive)
     const nuvemAtiva = localStorage.getItem('nuvem_ativa') !== 'false';
     const webhookUrl = localStorage.getItem('webhook_url') || DEFAULT_WEBHOOK_URL;

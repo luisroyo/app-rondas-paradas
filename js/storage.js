@@ -66,6 +66,18 @@ function salvarDadosOffline() {
     transaction.oncomplete = function() { mostrarAvisoSalvo("✅ Salvo no banco seguro"); };
 }
 
+function marcarPdfBaixado(modo) {
+    localStorage.setItem(`pdf_baixado_${modo}`, 'true');
+}
+
+function marcarPdfPendente(modo) {
+    localStorage.setItem(`pdf_baixado_${modo}`, 'false');
+}
+
+function foiPdfBaixado(modo) {
+    return localStorage.getItem(`pdf_baixado_${modo}`) === 'true';
+}
+
 function carregarDadosOffline() {
     if (!db) return;
     const store = db.transaction(["dados_operacionais"], "readonly").objectStore("dados_operacionais");

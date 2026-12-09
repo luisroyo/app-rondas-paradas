@@ -99,6 +99,7 @@ function conectarSessaoFirebase(sessionId, silencioso = false) {
         .collection("registros")
         .onSnapshot((snapshot) => {
             let houveMudanca = false;
+            const modosAlterados = new Set();
             
             snapshot.docChanges().forEach((change) => {
                 const dadoFirestore = change.doc.data();
@@ -112,16 +113,19 @@ function conectarSessaoFirebase(sessionId, silencioso = false) {
                     if (idxLocal === -1) {
                         registros.push(dadoFirestore);
                         houveMudanca = true;
+                        modosAlterados.add(dadoFirestore.modo || 'ronda');
                     }
                 }
                 if (change.type === "modified") {
                     if (idxLocal !== -1) {
                         registros[idxLocal] = dadoFirestore;
                         houveMudanca = true;
+                        modosAlterados.add(dadoFirestore.modo || 'ronda');
                     }
                 }
                 if (change.type === "removed") {
                     if (idxLocal !== -1) {
+                        modosAlterados.add(registros[idxLocal].modo || dadoFirestore.modo || 'ronda');
                         registros.splice(idxLocal, 1);
                         houveMudanca = true;
                     }
@@ -129,6 +133,9 @@ function conectarSessaoFirebase(sessionId, silencioso = false) {
             });
             
             if (houveMudanca) {
+                if (typeof marcarPdfPendente === 'function') {
+                    modosAlterados.forEach(m => marcarPdfPendente(m));
+                }
                 atualizarTela();
                 salvarDadosOffline();
                 mostrarAvisoSalvo("☁️ Nuvem sincronizada");
