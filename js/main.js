@@ -1,5 +1,32 @@
 // Ponto de Entrada Principal e Orquestração
 
+let dataRelatorioAlteradaManualmente = false;
+
+function atualizarAvisoDataRelatorio() {
+    const inputData = document.getElementById('data-relatorio');
+    const aviso = document.getElementById('aviso-data-retroativa');
+    const turnoSelect = document.getElementById('turno');
+    if (!inputData || !aviso) return;
+
+    const padrao = formatarDataISO(calcularDataPadraoPlantao(turnoSelect ? turnoSelect.value : ''));
+    aviso.style.display = (inputData.value && inputData.value !== padrao) ? 'block' : 'none';
+}
+
+function definirDataPadraoRelatorio(forcarReset = false) {
+    const inputData = document.getElementById('data-relatorio');
+    const turnoSelect = document.getElementById('turno');
+    if (!inputData) return;
+
+    if (forcarReset) {
+        dataRelatorioAlteradaManualmente = false;
+    }
+    if (!dataRelatorioAlteradaManualmente) {
+        const dataPadrao = calcularDataPadraoPlantao(turnoSelect ? turnoSelect.value : '');
+        inputData.value = formatarDataISO(dataPadrao);
+    }
+    atualizarAvisoDataRelatorio();
+}
+
 window.onload = () => {
     const selectCond = document.getElementById('condominio');
     const editCond = document.getElementById('edit-condominio');
@@ -38,12 +65,27 @@ window.onload = () => {
                     localStorage.setItem('turno_salvo', turnoSelect.value);
                 }
             }
+            definirDataPadraoRelatorio(false);
         });
     }
 
     if (turnoSelect) {
         turnoSelect.addEventListener('change', function () {
             localStorage.setItem('turno_salvo', this.value);
+            definirDataPadraoRelatorio(false);
+        });
+    }
+
+    const dataInput = document.getElementById('data-relatorio');
+    if (dataInput) {
+        dataInput.addEventListener('change', function () {
+            if (!this.value) {
+                definirDataPadraoRelatorio(true);
+                return;
+            }
+            const padrao = formatarDataISO(calcularDataPadraoPlantao(turnoSelect ? turnoSelect.value : ''));
+            dataRelatorioAlteradaManualmente = (this.value !== padrao);
+            atualizarAvisoDataRelatorio();
         });
     }
 
@@ -63,6 +105,7 @@ window.onload = () => {
         turnoSelect.value = localStorage.getItem('turno_salvo');
     }
 
+    definirDataPadraoRelatorio(true);
     mudarModo('ronda');
     carregarHistoricoAgentes();
 };

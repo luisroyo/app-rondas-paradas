@@ -215,6 +215,34 @@ function obterNomeMesAno(date) {
     return `${meses[date.getMonth()]} - ${date.getFullYear()}`;
 }
 
+function formatarDataISO(date) {
+    const ano = date.getFullYear();
+    const mes = String(date.getMonth() + 1).padStart(2, '0');
+    const dia = String(date.getDate()).padStart(2, '0');
+    return `${ano}-${mes}-${dia}`;
+}
+
+function calcularDataPadraoPlantao(turno) {
+    const data = new Date();
+    if (turno && turno.includes('Noturno') && data.getHours() < 12) {
+        data.setDate(data.getDate() - 1);
+    }
+    data.setHours(12, 0, 0, 0);
+    return data;
+}
+
+function obterDataRelatorio() {
+    const inputData = document.getElementById('data-relatorio');
+    if (inputData && inputData.value) {
+        const partes = inputData.value.split('-').map(Number);
+        if (partes.length === 3 && !partes.some(isNaN)) {
+            return new Date(partes[0], partes[1] - 1, partes[2], 12, 0, 0, 0);
+        }
+    }
+    const turnoEl = document.getElementById('turno');
+    return calcularDataPadraoPlantao(turnoEl ? turnoEl.value : '');
+}
+
 function agentesSaoCompativeis(ag1, ag2) {
     if (!ag1 || !ag2) return false;
     

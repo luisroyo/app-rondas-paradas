@@ -21,10 +21,7 @@ function gerarExcel(modo = modoAtual) {
     const supervisor = document.getElementById('supervisor').value || "Não informado";
     const turno = document.getElementById('turno').value;
     
-    let dataRelatorio = new Date();
-    if (turno.includes('Noturno') && dataRelatorio.getHours() < 12) {
-        dataRelatorio.setDate(dataRelatorio.getDate() - 1);
-    }
+    const dataRelatorio = obterDataRelatorio();
     const dataHoje = dataRelatorio.toLocaleDateString('pt-BR');
 
     // Verificar se o XLSX do SheetJS está carregado
@@ -54,10 +51,7 @@ function obterExcelBase64(modo) {
     const supervisor = document.getElementById('supervisor').value || "Não informado";
     const turno = document.getElementById('turno').value;
     
-    let dataRelatorio = new Date();
-    if (turno.includes('Noturno') && dataRelatorio.getHours() < 12) {
-        dataRelatorio.setDate(dataRelatorio.getDate() - 1);
-    }
+    const dataRelatorio = obterDataRelatorio();
     const dataHoje = dataRelatorio.toLocaleDateString('pt-BR');
 
     if (!window.XLSX || registrosModo.length === 0) {

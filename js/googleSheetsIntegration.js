@@ -75,14 +75,9 @@ async function enviarTotaisGoogle() {
 
     const turno = document.getElementById('turno').value;
     
-    let dataRelatorio = new Date();
-    // Lógica para dia anterior se for turno noturno e antes do meio-dia (mesma lógica do excel)
-    if (turno.includes('Noturno') && dataRelatorio.getHours() < 12) {
-        dataRelatorio.setDate(dataRelatorio.getDate() - 1);
-    }
-    
-    // Formato YYYY-MM-DD
-    const dataString = dataRelatorio.toISOString().split('T')[0];
+    const dataRelatorio = obterDataRelatorio();
+    // Formato YYYY-MM-DD em horário local
+    const dataString = formatarDataISO(dataRelatorio);
 
     const payload = {
         data: dataString,

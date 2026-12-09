@@ -32,10 +32,7 @@ function gerarPDF() {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ compress: true });
     
-    let dataRelatorio = new Date();
-    if (turno.includes('Noturno') && dataRelatorio.getHours() < 12) {
-        dataRelatorio.setDate(dataRelatorio.getDate() - 1);
-    }
+    const dataRelatorio = obterDataRelatorio();
     const dataHoje = dataRelatorio.toLocaleDateString('pt-BR');
     
     const tituloPDF = modoAtual === 'ronda' ? "Relatório Fotográfico de Rondas" : "Relatório Fotográfico de Paradas";

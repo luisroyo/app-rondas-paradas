@@ -11,7 +11,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body class="tema-ronda">
 
@@ -51,6 +51,15 @@
                     <option value="Diurno (06:00 às 18:00)">Diurno (06:00 às 18:00)</option>
                 </select>
             </div>
+        </div>
+
+        <div class="form-group">
+            <label for="data-relatorio">Data do Relatório:</label>
+            <div class="data-relatorio-row">
+                <input type="date" id="data-relatorio">
+                <button type="button" class="btn-data-hoje" onclick="definirDataPadraoRelatorio(true)" title="Voltar para a data padrão do plantão atual">Hoje</button>
+            </div>
+            <small id="aviso-data-retroativa" class="aviso-data-retroativa">⚠️ Atenção: Data diferente do plantão atual selecionada.</small>
         </div>
 
         <div class="form-group">
@@ -300,14 +309,14 @@ Exemplo:
 </div>
 
 <script src="js/state.js?v=4"></script>
-<script src="js/utils.js?v=4"></script>
+<script src="js/utils.js?v=5"></script>
 <script src="js/storage.js?v=5"></script>
 <script src="js/ui.js?v=5"></script>
 <script src="js/imageService.js?v=5"></script>
-<script src="js/pdfGenerator.js?v=5"></script>
-<script src="js/excelGenerator.js?v=4"></script>
-<script src="js/googleSheetsIntegration.js?v=1"></script>
+<script src="js/pdfGenerator.js?v=6"></script>
+<script src="js/excelGenerator.js?v=5"></script>
+<script src="js/googleSheetsIntegration.js?v=2"></script>
 <script src="js/firebaseIntegration.js?v=2"></script>
-<script src="js/main.js?v=4"></script>
+<script src="js/main.js?v=5"></script>
 </body>
 </html>
