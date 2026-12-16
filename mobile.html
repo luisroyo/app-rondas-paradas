@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0F62FE">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Rondas Mobile">
+    <title>Rondas e Paradas - Mobile</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
+    <link rel="stylesheet" href="mobile.css?v=2">
+</head>
+<body class="tema-ronda">
+
+<!-- TELA DE LOGIN / PERFIL DO AGENTE -->
+<section id="tela-login" class="login-screen">
+    <div class="login-card">
+        <div class="login-logo">🛡️</div>
+        <h1>Acesso do Agente</h1>
+        <p class="login-subtitulo">Identifique-se e selecione sua função no plantão para liberar os lançamentos.</p>
+
+        <div class="campo-grupo">
+            <label for="login-agente">Nome do Agente / Viatura:</label>
+            <input type="text" id="login-agente" placeholder="Ex: Silva / MT-05 ou VTR 01" autocomplete="name">
+        </div>
+
+        <div class="campo-grupo">
+            <label>Qual a sua função?</label>
+            <div class="role-grid">
+                <button type="button" class="role-card ativa" data-role="ronda" onclick="selecionarFuncaoLogin('ronda')">
+                    <span class="role-icone">🏍️</span>
+                    <span class="role-titulo">Ronda</span>
+                    <span class="role-desc">Apenas Rondas</span>
+                </button>
+                <button type="button" class="role-card" data-role="parada" onclick="selecionarFuncaoLogin('parada')">
+                    <span class="role-icone">🚓</span>
+                    <span class="role-titulo">Parada</span>
+                    <span class="role-desc">Apenas Paradas</span>
+                </button>
+                <button type="button" class="role-card role-card-full" data-role="ambos" onclick="selecionarFuncaoLogin('ambos')">
+                    <span class="role-icone">🛡️</span>
+                    <span class="role-titulo">Apoio / Supervisor</span>
+                    <span class="role-desc">Alterna entre Ronda e Parada</span>
+                </button>
+            </div>
+        </div>
+
+        <details class="config-sessao-login">
+            <summary>⚙️ Sessão da Nuvem (avançado)</summary>
+            <div class="campo-grupo" style="margin-top: 10px; margin-bottom: 0;">
+                <label for="login-sessao">ID da Sessão:</label>
+                <input type="text" id="login-sessao" placeholder="SESSAO-GERAL" style="text-transform: uppercase;">
+            </div>
+        </details>
+
+        <button type="button" class="btn-principal" onclick="entrarNoPlantao()">Entrar no Plantão</button>
+    </div>
+</section>
+
+<!-- TELA PRINCIPAL DE LANÇAMENTO -->
+<main id="tela-app" class="app-shell" style="display: none;">
+    <header class="app-header">
+        <div class="header-perfil">
+            <div class="header-agente-linha">
+                <span id="header-agente-nome" class="agente-nome">Agente</span>
+                <span id="header-funcao-badge" class="funcao-badge">RONDA</span>
+            </div>
+            <div id="header-sessao-info" class="header-subinfo">Sessão: SESSAO-GERAL</div>
+        </div>
+        <div class="header-acoes">
+            <button type="button" class="btn-icon" onclick="alternarTemaMobile()" title="Alternar modo noturno" aria-label="Alternar tema">🌙</button>
+            <button type="button" class="btn-trocar" onclick="sairDoPlantao()">Trocar</button>
+        </div>
+    </header>
+
+    <div class="status-bar">
+        <span id="pill-rede" class="status-pill online">🟢 Online</span>
+        <button type="button" id="pill-gps" class="status-pill gps-buscando" onclick="atualizarGPSManual()">📍 Buscando GPS...</button>
+        <span id="relogio-vivo" class="status-relogio" title="Hora usada no carimbo das fotos">--/-- • --:--</span>
+    </div>
+
+    <div id="banner-relogio-divergente" class="banner-alerta-hora" style="display: none;">
+        ⚠️ Relógio do celular diferente do horário oficial. O aplicativo está usando a <strong>hora da rede</strong> nas fotos.
+    </div>
+
+    <!-- Seletor de Modo (visível somente para perfil 'ambos') -->
+    <div id="seletor-modo-mobile" class="modo-tabs" style="display: none;">
+        <button type="button" id="tab-mobile-ronda" class="modo-tab ativa" onclick="definirModoMobile('ronda')">🏍️ Rondas</button>
+        <button type="button" id="tab-mobile-parada" class="modo-tab" onclick="definirModoMobile('parada')">🚓 Paradas</button>
+    </div>
+
+    <!-- Banner de instalação PWA (aparece quando suportado) -->
+    <div id="banner-instalar-pwa" class="banner-pwa" style="display: none;">
+        <span>📲 Instale este app na tela inicial para abrir mais rápido na rua.</span>
+        <button type="button" onclick="instalarPWA()">Instalar</button>
+    </div>
+
+    <!-- Card principal de registro -->
+    <section class="card-lancamento">
+        <h2 id="titulo-modo-mobile">Lançar Ronda</h2>
+
+        <div class="campo-grupo">
+            <label for="mobile-condominio">Condomínio / Residencial:</label>
+            <select id="mobile-condominio">
+                <option value="">Selecione o residencial...</option>
+            </select>
+        </div>
+
+        <div class="campo-grupo">
+            <label>Atividade / Fase:</label>
+            <div class="fase-grid">
+                <button type="button" id="btn-fase-inicio" class="btn-fase inicio" onclick="selecionarFaseMobile('inicio')">
+                    <span class="fase-ponto">🟢</span>
+                    <span id="label-fase-inicio">Início da Ronda</span>
+                </button>
+                <button type="button" id="btn-fase-termino" class="btn-fase termino" onclick="selecionarFaseMobile('termino')">
+                    <span class="fase-ponto">🔴</span>
+                    <span id="label-fase-termino">Término da Ronda</span>
+                </button>
+            </div>
+        </div>
+
+        <button type="button" class="btn-camera-principal" onclick="abrirCameraMobile()">
+            📸 Abrir Câmera e Fotografar
+        </button>
+        <p class="dica-automatica">Data, hora e coordenadas GPS serão carimbadas automaticamente na foto.</p>
+    </section>
+
+    <!-- Aviso de fila offline pendente -->
+    <div id="banner-pendentes" class="banner-pendentes" style="display: none;">
+        <span id="texto-pendentes">🟡 0 foto(s) aguardando conexão</span>
+        <button type="button" onclick="sincronizarFilaPendente(true)">🔄 Enviar</button>
+    </div>
+
+    <!-- Lista de lançamentos do dispositivo -->
+    <section class="card-historico">
+        <div class="historico-topo">
+            <h3>Meus Lançamentos (<span id="contagem-lancamentos">0</span>)</h3>
+            <button type="button" id="btn-limpar-historico-local" class="btn-limpar-local" onclick="limparHistoricoLocalMobile()" style="display: none;">Limpar lista</button>
+        </div>
+        <div id="lista-lancamentos-mobile" class="lista-lancamentos">
+            <p class="lista-vazia">Nenhuma foto registrada neste aparelho ainda.</p>
+        </div>
+    </section>
+</main>
+
+<!-- MODAL CÂMERA AO VIVO -->
+<div id="modal-camera" class="camera-modal" style="display: none;">
+    <div class="camera-topo">
+        <div class="camera-info-alvo">
+            <strong id="cam-label-condominio">Residencial</strong>
+            <span id="cam-label-fase">Fase</span>
+        </div>
+        <button type="button" class="btn-cam-fechar" onclick="fecharCameraMobile()">✕</button>
+    </div>
+
+    <div class="camera-viewport">
+        <video id="camera-video" autoplay playsinline muted></video>
+        <div class="camera-carimbo-ao-vivo">
+            <div id="cam-live-relogio">--/--/---- --:--:--</div>
+            <div id="cam-live-gps">GPS: buscando...</div>
+        </div>
+        <div id="camera-erro-box" class="camera-erro-box" style="display: none;">
+            <p id="camera-erro-msg"></p>
+            <button type="button" class="btn-principal" onclick="iniciarStreamCamera()">Tentar Novamente</button>
+            <label id="btn-fallback-nativo" class="btn-fallback-nativo" style="display: none;">
+                📷 Usar Câmera do Aparelho
+                <input type="file" id="input-camera-fallback" accept="image/*" capture="environment" onchange="processarFallbackCamera(this.files)">
+            </label>
+        </div>
+    </div>
+
+    <div class="camera-controles">
+        <button type="button" id="btn-cam-flash" class="btn-cam-secundario" onclick="alternarFlashCamera()" style="visibility: hidden;">🔦 Flash</button>
+        <button type="button" id="btn-cam-capturar" class="btn-disparar" onclick="capturarFotoCamera()" aria-label="Capturar foto">
+            <span class="disparar-miolo"></span>
+        </button>
+        <button type="button" id="btn-cam-inverter" class="btn-cam-secundario" onclick="alternarLenteCamera()">🔄 Virar</button>
+    </div>
+</div>
+
+<!-- MODAL PRÉ-VISUALIZAÇÃO DA FOTO CARIMBADA -->
+<div id="modal-preview" class="preview-modal" style="display: none;">
+    <div class="preview-card">
+        <h3>Conferir Foto Carimbada</h3>
+        <div class="preview-img-wrap">
+            <img id="preview-imagem" alt="Pré-visualização da foto carimbada">
+        </div>
+        <div id="preview-meta" class="preview-meta"></div>
+        <div class="preview-acoes">
+            <button type="button" class="btn-secundario" onclick="refazerFotoCamera()">🔄 Tirar Outra</button>
+            <button type="button" id="btn-confirmar-envio" class="btn-confirmar" onclick="confirmarEnvioFotoMobile()">✅ Enviar Foto</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast-mobile" class="toast-mobile"></div>
+
+<script src="js/state.js?v=4"></script>
+<script src="js/utils.js?v=5"></script>
+<script src="js/mobile.js?v=2"></script>
+</body>
+</html>
