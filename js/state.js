@@ -24,7 +24,7 @@ const DEFAULT_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxkI4vZmqzX
 // ==========================================
 
 // Cole aqui a URL da Planilha (Totais)
-const GLOBAL_GOOGLE_SHEETS_URL = "https://script.google.com/macros/s/AKfycbzdBbUEAXP39YD6IVs3qlNvAJTc2LpSxm_36Bb2Zcw2Nrmi-AYLwqyRuu-nz5lHBwYx/exec"; 
+const GLOBAL_GOOGLE_SHEETS_URL = "https://script.google.com/macros/s/AKfycbxiLTHZ_uPKBF7Wv5wcx64OhB8dYtykVKe7AhnPOSi9EOeyo9rokrqpaibTkawZKZNo/exec"; 
 
 // Cole aqui o código JSON do Firebase (Substitua as aspas vazias pelo objeto)
 const GLOBAL_FIREBASE_CONFIG = {
