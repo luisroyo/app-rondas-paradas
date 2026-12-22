@@ -50,13 +50,15 @@ async function loginPatrimonialIA() {
         });
 
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.access_token) {
-            alert(`❌ Falha no login (${res.status}): ${data.message || data.error || 'Verifique e-mail e senha.'}`);
+        const tokenRecebido = data.access_token || data.token || (data.data && (data.data.access_token || data.data.token));
+
+        if (!res.ok || !tokenRecebido) {
+            alert(`❌ Falha no login (${res.status}): ${data.message || data.error || 'Token não retornado pela API.'}`);
             return;
         }
 
-        localStorage.setItem('patrimonial_token', data.access_token);
-        localStorage.setItem('patrimonial_user', JSON.stringify(data.user || { email }));
+        localStorage.setItem('patrimonial_token', tokenRecebido);
+        localStorage.setItem('patrimonial_user', JSON.stringify(data.user || (data.data && data.data.user) || { email }));
         if (senhaEl) senhaEl.value = '';
         atualizarStatusPatrimonialUI();
         alert(`✅ Conectado ao Patrimonial IA como ${(data.user && data.user.username) || email}!`);
