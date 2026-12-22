@@ -102,27 +102,38 @@ async function enviarRondasPatrimonial(silencioso = false) {
 
     try {
         // 1. Buscar lista de condomínios do Patrimonial IA para mapear nome -> id
-        const condRes = await fetch(`${baseUrl}/api/rondas/condominios`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-        });
+        let condData = null;
+        const endpointsCond = ['/api/rondas/condominios', '/api/condominios', '/api/dashboard/condominios'];
+        let ultimoStatus = 0;
 
-        if (condRes.status === 401) {
-            localStorage.removeItem('patrimonial_token');
-            atualizarStatusPatrimonialUI();
-            const msgExp = '⚠️ Sua sessão no Patrimonial IA expirou. Faça login novamente nas Configurações (⚙️).';
-            if (!silencioso) {
-                alert(msgExp);
-                if (typeof abrirModalConfig === 'function') abrirModalConfig();
+        for (const ep of endpointsCond) {
+            const condRes = await fetch(`${baseUrl}${ep}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (condRes.status === 401) {
+                localStorage.removeItem('patrimonial_token');
+                atualizarStatusPatrimonialUI();
+                const msgExp = '⚠️ Sua sessão no Patrimonial IA expirou. Faça login novamente nas Configurações (⚙️).';
+                if (!silencioso) {
+                    alert(msgExp);
+                    if (typeof abrirModalConfig === 'function') abrirModalConfig();
+                }
+                return msgExp;
             }
-            return msgExp;
+
+            ultimoStatus = condRes.status;
+            if (condRes.ok) {
+                condData = await condRes.json();
+                break;
+            }
         }
 
-        if (!condRes.ok) {
-            throw new Error(`Erro ao buscar condomínios (${condRes.status})`);
+        if (!condData) {
+            throw new Error(`Erro ao buscar condomínios (${ultimoStatus})`);
         }
 
-        const condData = await condRes.json();
-        const listaApi = condData.condominios || [];
+        const listaApi = condData.condominios || condData.data || [];
         const mapaCondominios = {};
         listaApi.forEach(c => {
             mapaCondominios[normalizarNomeCondominio(c.nome)] = c.id;
@@ -276,6 +287,7 @@ async function enviarParadasPatrimonial(silencioso = false) {
 
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
+            console.error('Resposta 400/erro de /api/paradas/upload-process:', data);
             const msgErr = `❌ Patrimonial IA (Paradas): ${data.message || data.error || res.status}`;
             if (!silencioso) alert(msgErr);
             return msgErr;
