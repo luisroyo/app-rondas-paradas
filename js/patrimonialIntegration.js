@@ -212,3 +212,82 @@ async function enviarRondasPatrimonial(silencioso = false) {
         }
     }
 }
+
+async function enviarParadasPatrimonial(silencioso = false) {
+    const registrosParada = registros.filter(r => r.modo === 'parada');
+    if (registrosParada.length === 0) {
+        if (!silencioso) alert('Não há registros de Paradas na fila atual para enviar.');
+        return '';
+    }
+
+    const token = localStorage.getItem('patrimonial_token');
+    if (!token) {
+        if (!silencioso) {
+            alert('Faça login no Patrimonial IA nas Configurações (⚙️) antes de enviar.');
+            if (typeof abrirModalConfig === 'function') abrirModalConfig();
+        }
+        return '';
+    }
+
+    if (typeof obterExcelBase64 !== 'function') {
+        return '❌ Patrimonial IA (Paradas): gerador de Excel não carregado.';
+    }
+
+    const excelBase64 = obterExcelBase64('parada');
+    if (!excelBase64) {
+        return '❌ Patrimonial IA (Paradas): não foi possível gerar a planilha.';
+    }
+
+    const baseUrl = obterPatrimonialUrl();
+    const dataRelatorio = typeof obterDataRelatorio === 'function' ? obterDataRelatorio() : new Date();
+    const dataHoje = dataRelatorio.toLocaleDateString('pt-BR').replace(/\//g, '-');
+    const supervisor = (document.getElementById('supervisor').value || 'Supervisor').trim().replace(/\s+/g, '_');
+    const nomeArquivo = `Relatorio_${supervisor}_parada_${dataHoje}.xlsx`;
+
+    try {
+        const byteChars = atob(excelBase64);
+        const byteNumbers = new Array(byteChars.length);
+        for (let i = 0; i < byteChars.length; i++) {
+            byteNumbers[i] = byteChars.charCodeAt(i);
+        }
+        const blob = new Blob(
+            [new Uint8Array(byteNumbers)],
+            { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
+        );
+
+        const formData = new FormData();
+        formData.append('file', blob, nomeArquivo);
+
+        const res = await fetch(`${baseUrl}/api/paradas/upload-process`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`
+            },
+            body: formData
+        });
+
+        if (res.status === 401) {
+            localStorage.removeItem('patrimonial_token');
+            atualizarStatusPatrimonialUI();
+            const msgExp = '⚠️ Patrimonial IA (Paradas): sessão expirada. Faça login novamente nas Configurações (⚙️).';
+            if (!silencioso) alert(msgExp);
+            return msgExp;
+        }
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            const msgErr = `❌ Patrimonial IA (Paradas): ${data.message || data.error || res.status}`;
+            if (!silencioso) alert(msgErr);
+            return msgErr;
+        }
+
+        const msgOk = `🛑 Patrimonial IA (Paradas): ${data.message || 'enviado com sucesso!'}`;
+        if (!silencioso) alert(msgOk);
+        return msgOk;
+    } catch (err) {
+        console.error('Erro ao enviar paradas para Patrimonial IA:', err);
+        const msgErr = '❌ Patrimonial IA (Paradas): erro ao comunicar com o servidor.';
+        if (!silencioso) alert(msgErr);
+        return msgErr;
+    }
+}

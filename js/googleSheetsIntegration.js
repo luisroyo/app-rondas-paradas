@@ -114,6 +114,16 @@ async function enviarTotaisGoogle() {
             }
         }
 
+        if (typeof enviarParadasPatrimonial === 'function' && localStorage.getItem('patrimonial_token')) {
+            const temParadas = registros.some(r => r.modo === 'parada');
+            if (temParadas) {
+                const resumoParadas = await enviarParadasPatrimonial(true);
+                if (resumoParadas) {
+                    mensagemFinal += `\n\n${resumoParadas}`;
+                }
+            }
+        }
+
         alert(mensagemFinal);
     } catch (error) {
         console.error("Erro ao enviar dados para o Google Sheets:", error);
