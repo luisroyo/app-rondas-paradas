@@ -138,10 +138,13 @@ async function enviarPlanilhaPatrimonial(modo, endpoint, label, silencioso = fal
             return msgExp;
         }
 
-        const data = await res.json().catch(() => ({}));
+        const rawText = await res.text().catch(() => '');
+        let data = {};
+        try { data = rawText ? JSON.parse(rawText) : {}; } catch (e) { /* não é JSON */ }
+
         if (!res.ok) {
-            console.error(`Resposta erro de ${endpoint}:`, data);
-            const msgErr = `❌ Patrimonial IA (${label}): ${data.message || data.error || res.status}`;
+            console.error(`Resposta erro (${res.status}) de ${endpoint}:`, rawText || data);
+            const msgErr = `❌ Patrimonial IA (${label}): ${data.message || data.error || rawText || res.status}`;
             if (!silencioso) alert(msgErr);
             return msgErr;
         }
