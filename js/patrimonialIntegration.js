@@ -77,157 +77,10 @@ function normalizarNomeCondominio(nome) {
         .replace(/[^a-z0-9]/g, '');
 }
 
-async function enviarRondasPatrimonial(silencioso = false) {
-    const registrosRonda = registros.filter(r => r.modo === 'ronda');
-    if (registrosRonda.length === 0) {
-        if (!silencioso) alert('Não há registros de Rondas na fila atual para enviar.');
-        return '';
-    }
-
-    const token = localStorage.getItem('patrimonial_token');
-    if (!token) {
-        if (!silencioso) {
-            alert('Faça login no Patrimonial IA nas Configurações (⚙️) antes de enviar.');
-            if (typeof abrirModalConfig === 'function') abrirModalConfig();
-        }
-        return '';
-    }
-
-    const baseUrl = obterPatrimonialUrl();
-    const btn = document.getElementById('btn-enviar-patrimonial');
-    if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = 'Enviando Rondas... ⏳';
-    }
-
-    try {
-        // 1. Buscar lista de condomínios do Patrimonial IA para mapear nome -> id
-        let condData = null;
-        const endpointsCond = ['/api/rondas/condominios', '/api/condominios', '/api/dashboard/condominios'];
-        let ultimoStatus = 0;
-
-        for (const ep of endpointsCond) {
-            const condRes = await fetch(`${baseUrl}${ep}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-
-            if (condRes.status === 401) {
-                localStorage.removeItem('patrimonial_token');
-                atualizarStatusPatrimonialUI();
-                const msgExp = '⚠️ Sua sessão no Patrimonial IA expirou. Faça login novamente nas Configurações (⚙️).';
-                if (!silencioso) {
-                    alert(msgExp);
-                    if (typeof abrirModalConfig === 'function') abrirModalConfig();
-                }
-                return msgExp;
-            }
-
-            ultimoStatus = condRes.status;
-            if (condRes.ok) {
-                condData = await condRes.json();
-                break;
-            }
-        }
-
-        if (!condData) {
-            throw new Error(`Erro ao buscar condomínios (${ultimoStatus})`);
-        }
-
-        const listaApi = condData.condominios || condData.data || [];
-        const mapaCondominios = {};
-        listaApi.forEach(c => {
-            mapaCondominios[normalizarNomeCondominio(c.nome)] = c.id;
-        });
-
-        // 2. Agrupar registros de ronda por condomínio
-        const porCondominio = {};
-        registrosRonda.forEach(r => {
-            if (!porCondominio[r.condominio]) porCondominio[r.condominio] = [];
-            porCondominio[r.condominio].push(r);
-        });
-
-        const dataRelatorio = typeof obterDataRelatorio === 'function' ? obterDataRelatorio() : new Date();
-        const dataISO = typeof formatarDataISO === 'function'
-            ? formatarDataISO(dataRelatorio)
-            : dataRelatorio.toISOString().split('T')[0];
-
-        const turno = document.getElementById('turno').value || '';
-        const isNoturno = turno.includes('Noturno');
-        const dataPlantao = `${dataISO}T${isNoturno ? '18:00:00' : '06:00:00'}`;
-        const escalaPlantao = isNoturno ? '18h às 06h' : '06h às 18h';
-        const supervisor = document.getElementById('supervisor').value || 'Não informado';
-
-        let userObj = {};
-        try { userObj = JSON.parse(localStorage.getItem('patrimonial_user') || '{}'); } catch (e) { /* ignore */ }
-        const supervisorId = userObj.id || 1;
-
-        let enviados = 0;
-        const naoMapeados = [];
-        const erros = [];
-
-        for (const condNome of Object.keys(porCondominio)) {
-            const condId = mapaCondominios[normalizarNomeCondominio(condNome)];
-            if (!condId) {
-                naoMapeados.push(condNome);
-                continue;
-            }
-
-            const regs = porCondominio[condNome].sort((a, b) => obterValorTempo(a.horario) - obterValorTempo(b.horario));
-            const linhasLog = regs.map(r => `[${r.horario}] ${r.fase} - Agente: ${r.agente}`);
-            const logBruto = `Supervisor: ${supervisor} | Turno: ${turno}\n` + linhasLog.join('\n');
-
-            const payload = {
-                condominio_id: condId,
-                data_plantao_ronda: dataPlantao,
-                escala_plantao: escalaPlantao,
-                log_ronda_bruto: logBruto,
-                supervisor_id: supervisorId,
-                relatorio_processado: `Rondas registradas via App Rondas e Paradas (${regs.length} foto(s)).`
-            };
-
-            const postRes = await fetch(`${baseUrl}/api/rondas`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify(payload)
-            });
-
-            if (postRes.ok) {
-                enviados++;
-            } else {
-                const errData = await postRes.json().catch(() => ({}));
-                erros.push(`${condNome}: ${errData.message || postRes.status}`);
-            }
-        }
-
-        let resumo = `🔗 Patrimonial IA: ${enviados} condomínio(s) enviado(s)!`;
-        if (naoMapeados.length > 0) {
-            resumo += `\n\n⚠️ Não encontrados no Patrimonial IA:\n• ${naoMapeados.join('\n• ')}`;
-        }
-        if (erros.length > 0) {
-            resumo += `\n\n❌ Erros:\n• ${erros.join('\n• ')}`;
-        }
-        if (!silencioso) alert(resumo);
-        return resumo;
-    } catch (err) {
-        console.error('Erro ao enviar rondas para Patrimonial IA:', err);
-        const msgErr = '❌ Patrimonial IA: erro ao comunicar com o servidor.';
-        if (!silencioso) alert(msgErr);
-        return msgErr;
-    } finally {
-        if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = '🔗 Enviar Rondas para Patrimonial IA';
-        }
-    }
-}
-
-async function enviarParadasPatrimonial(silencioso = false) {
-    const registrosParada = registros.filter(r => r.modo === 'parada');
-    if (registrosParada.length === 0) {
-        if (!silencioso) alert('Não há registros de Paradas na fila atual para enviar.');
+async function enviarPlanilhaPatrimonial(modo, endpoint, label, silencioso = false) {
+    const registrosModo = registros.filter(r => r.modo === modo);
+    if (registrosModo.length === 0) {
+        if (!silencioso) alert(`Não há registros de ${label} na fila atual para enviar.`);
         return '';
     }
 
@@ -241,19 +94,19 @@ async function enviarParadasPatrimonial(silencioso = false) {
     }
 
     if (typeof obterExcelBase64 !== 'function') {
-        return '❌ Patrimonial IA (Paradas): gerador de Excel não carregado.';
+        return `❌ Patrimonial IA (${label}): gerador de Excel não carregado.`;
     }
 
-    const excelBase64 = obterExcelBase64('parada');
+    const excelBase64 = obterExcelBase64(modo);
     if (!excelBase64) {
-        return '❌ Patrimonial IA (Paradas): não foi possível gerar a planilha.';
+        return `❌ Patrimonial IA (${label}): não foi possível gerar a planilha.`;
     }
 
     const baseUrl = obterPatrimonialUrl();
     const dataRelatorio = typeof obterDataRelatorio === 'function' ? obterDataRelatorio() : new Date();
     const dataHoje = dataRelatorio.toLocaleDateString('pt-BR').replace(/\//g, '-');
     const supervisor = (document.getElementById('supervisor').value || 'Supervisor').trim().replace(/\s+/g, '_');
-    const nomeArquivo = `Relatorio_${supervisor}_parada_${dataHoje}.xlsx`;
+    const nomeArquivo = `Relatorio_${supervisor}_${modo}_${dataHoje}.xlsx`;
 
     try {
         const byteChars = atob(excelBase64);
@@ -269,7 +122,7 @@ async function enviarParadasPatrimonial(silencioso = false) {
         const formData = new FormData();
         formData.append('file', blob, nomeArquivo);
 
-        const res = await fetch(`${baseUrl}/api/paradas/upload-process`, {
+        const res = await fetch(`${baseUrl}${endpoint}`, {
             method: 'POST',
             headers: {
                 'Authorization': `Bearer ${token}`
@@ -280,26 +133,35 @@ async function enviarParadasPatrimonial(silencioso = false) {
         if (res.status === 401) {
             localStorage.removeItem('patrimonial_token');
             atualizarStatusPatrimonialUI();
-            const msgExp = '⚠️ Patrimonial IA (Paradas): sessão expirada. Faça login novamente nas Configurações (⚙️).';
+            const msgExp = `⚠️ Patrimonial IA (${label}): sessão expirada. Faça login novamente nas Configurações (⚙️).`;
             if (!silencioso) alert(msgExp);
             return msgExp;
         }
 
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-            console.error('Resposta 400/erro de /api/paradas/upload-process:', data);
-            const msgErr = `❌ Patrimonial IA (Paradas): ${data.message || data.error || res.status}`;
+            console.error(`Resposta erro de ${endpoint}:`, data);
+            const msgErr = `❌ Patrimonial IA (${label}): ${data.message || data.error || res.status}`;
             if (!silencioso) alert(msgErr);
             return msgErr;
         }
 
-        const msgOk = `🛑 Patrimonial IA (Paradas): ${data.message || 'enviado com sucesso!'}`;
+        const icone = modo === 'ronda' ? '🔗' : '🛑';
+        const msgOk = `${icone} Patrimonial IA (${label}): ${data.message || 'enviado com sucesso!'}`;
         if (!silencioso) alert(msgOk);
         return msgOk;
     } catch (err) {
-        console.error('Erro ao enviar paradas para Patrimonial IA:', err);
-        const msgErr = '❌ Patrimonial IA (Paradas): erro ao comunicar com o servidor.';
+        console.error(`Erro ao enviar ${label} para Patrimonial IA:`, err);
+        const msgErr = `❌ Patrimonial IA (${label}): erro ao comunicar com o servidor.`;
         if (!silencioso) alert(msgErr);
         return msgErr;
     }
+}
+
+async function enviarRondasPatrimonial(silencioso = false) {
+    return enviarPlanilhaPatrimonial('ronda', '/api/rondas/upload-process', 'Rondas', silencioso);
+}
+
+async function enviarParadasPatrimonial(silencioso = false) {
+    return enviarPlanilhaPatrimonial('parada', '/api/paradas/upload-process', 'Paradas', silencioso);
 }
