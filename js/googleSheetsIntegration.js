@@ -102,7 +102,19 @@ async function enviarTotaisGoogle() {
         });
 
         // Como usamos no-cors, o response.ok sempre será false (opaque), então assumimos sucesso se a requisição não falhou.
-        alert("✅ Totais enviados para o Google Sheets com sucesso!");
+        let mensagemFinal = "✅ Totais enviados para o Google Sheets com sucesso!";
+
+        if (typeof enviarRondasPatrimonial === 'function' && localStorage.getItem('patrimonial_token')) {
+            const temRondas = registros.some(r => r.modo === 'ronda');
+            if (temRondas) {
+                const resumoPatrimonial = await enviarRondasPatrimonial(true);
+                if (resumoPatrimonial) {
+                    mensagemFinal += `\n\n${resumoPatrimonial}`;
+                }
+            }
+        }
+
+        alert(mensagemFinal);
     } catch (error) {
         console.error("Erro ao enviar dados para o Google Sheets:", error);
         alert("❌ Ocorreu um erro ao enviar os dados. Verifique sua conexão e a URL configurada.");
