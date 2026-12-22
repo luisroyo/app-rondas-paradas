@@ -491,6 +491,14 @@ function abrirModalConfig() {
     document.getElementById('config-nuvem-ativa').checked = nuvemAtiva;
     document.getElementById('config-webhook-url').value = webhookUrl;
     document.getElementById('config-google-sheets-url').value = googleSheetsUrl || '';
+
+    const patUrlEl = document.getElementById('config-patrimonial-url');
+    if (patUrlEl && typeof obterPatrimonialUrl === 'function') {
+        patUrlEl.value = obterPatrimonialUrl();
+    }
+    if (typeof atualizarStatusPatrimonialUI === 'function') {
+        atualizarStatusPatrimonialUI();
+    }
     
     const configFirebaseEl = document.getElementById('config-firebase-json');
     if (configFirebaseEl) configFirebaseEl.value = firebaseConfigStr || '';
@@ -563,6 +571,11 @@ function salvarConfiguracoes() {
     localStorage.setItem('webhook_url', url);
     localStorage.setItem('google_sheets_webhook_url', sheetsUrl);
     localStorage.setItem('firebase_config', firebaseJson);
+
+    const patUrlEl = document.getElementById('config-patrimonial-url');
+    if (patUrlEl && patUrlEl.value.trim()) {
+        localStorage.setItem('patrimonial_url', patUrlEl.value.trim().replace(/\/+$/, ''));
+    }
     
     if (firebaseJson !== '') {
         inicializarFirebase();

@@ -131,6 +131,7 @@
             <button class="btn-acao btn-excel btn-excel-parada" onclick="gerarExcel('parada')">Excel Paradas</button>
         </div>
         <button class="btn-acao" id="btn-enviar-google" onclick="enviarTotaisGoogle()" style="background-color: #0f9d58; color: white; margin-bottom: 5px;">🚀 Enviar Totais para Planilha</button>
+        <button class="btn-acao" id="btn-enviar-patrimonial" onclick="enviarRondasPatrimonial()" style="background-color: #673ab7; color: white; margin-bottom: 5px;">🔗 Enviar Rondas para Patrimonial IA</button>
         <button class="btn-acao btn-limpar" onclick="limparFila()">🗑️ Limpar Fila Atual</button>
         
         <div class="status-salvamento" id="status-salvo"></div>
@@ -201,6 +202,19 @@
         <div class="form-group" style="margin-top: 15px;">
             <label>URL do Webhook para Planilha de Totais (Google Sheets):</label>
             <input type="text" id="config-google-sheets-url" placeholder="https://script.google.com/macros/s/.../exec">
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid var(--cor-borda); margin: 15px 0;">
+
+        <div class="form-group" style="margin-top: 15px;">
+            <label style="color: #673ab7; font-weight: bold;">🔗 Integração Patrimonial IA (Rondas):</label>
+            <p id="patrimonial-status-login" style="font-size: 12px; margin: 4px 0 8px 0; font-weight: 600;">⚪ Não conectado</p>
+            <input type="text" id="config-patrimonial-url" placeholder="https://patrimonial-ia.onrender.com" style="margin-bottom: 8px;">
+            <div class="form-row" style="margin-bottom: 8px;">
+                <input type="text" id="config-patrimonial-email" placeholder="E-mail de acesso">
+                <input type="password" id="config-patrimonial-senha" placeholder="Senha" style="width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid var(--cor-borda); border-radius: 4px; font-size: 15px; background: var(--cor-painel); color: var(--cor-texto);">
+            </div>
+            <button type="button" class="btn-acao" onclick="loginPatrimonialIA()" style="background-color: #673ab7; padding: 8px 12px; font-size: 13px;">🔑 Conectar no Patrimonial IA</button>
         </div>
 
         <hr style="border: 0; border-top: 1px solid var(--cor-borda); margin: 15px 0;">
@@ -316,6 +330,7 @@ Exemplo:
 <script src="js/pdfGenerator.js?v=6"></script>
 <script src="js/excelGenerator.js?v=5"></script>
 <script src="js/googleSheetsIntegration.js?v=2"></script>
+<script src="js/patrimonialIntegration.js?v=1"></script>
 <script src="js/firebaseIntegration.js?v=2"></script>
 <script src="js/main.js?v=5"></script>
 </body>

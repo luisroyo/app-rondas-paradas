@@ -1,0 +1,204 @@
+// Integração com o sistema Patrimonial IA (https://patrimonial-ia.onrender.com)
+
+const PATRIMONIAL_DEFAULT_URL = "https://patrimonial-ia.onrender.com";
+
+function obterPatrimonialUrl() {
+    const salva = localStorage.getItem('patrimonial_url');
+    const url = (salva && salva.trim() !== '') ? salva.trim() : PATRIMONIAL_DEFAULT_URL;
+    return url.replace(/\/+$/, '');
+}
+
+function atualizarStatusPatrimonialUI() {
+    const statusEl = document.getElementById('patrimonial-status-login');
+    if (!statusEl) return;
+
+    const token = localStorage.getItem('patrimonial_token');
+    const userStr = localStorage.getItem('patrimonial_user');
+    if (token && userStr) {
+        try {
+            const user = JSON.parse(userStr);
+            statusEl.innerText = `🟢 Conectado como: ${user.username || user.email || 'Usuário'}`;
+            statusEl.style.color = '#0f9d58';
+            return;
+        } catch (e) { /* ignore */ }
+    }
+    statusEl.innerText = '⚪ Não conectado (faça login abaixo para enviar rondas)';
+    statusEl.style.color = 'var(--cor-texto-mutado)';
+}
+
+async function loginPatrimonialIA() {
+    const emailEl = document.getElementById('config-patrimonial-email');
+    const senhaEl = document.getElementById('config-patrimonial-senha');
+    const urlEl = document.getElementById('config-patrimonial-url');
+
+    const email = emailEl ? emailEl.value.trim() : '';
+    const password = senhaEl ? senhaEl.value : '';
+    const baseUrl = (urlEl && urlEl.value.trim()) ? urlEl.value.trim().replace(/\/+$/, '') : obterPatrimonialUrl();
+
+    if (!email || !password) {
+        alert('Informe o e-mail e a senha do Patrimonial IA.');
+        return;
+    }
+
+    localStorage.setItem('patrimonial_url', baseUrl);
+
+    try {
+        const res = await fetch(`${baseUrl}/api/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.access_token) {
+            alert(`❌ Falha no login (${res.status}): ${data.message || data.error || 'Verifique e-mail e senha.'}`);
+            return;
+        }
+
+        localStorage.setItem('patrimonial_token', data.access_token);
+        localStorage.setItem('patrimonial_user', JSON.stringify(data.user || { email }));
+        if (senhaEl) senhaEl.value = '';
+        atualizarStatusPatrimonialUI();
+        alert(`✅ Conectado ao Patrimonial IA como ${(data.user && data.user.username) || email}!`);
+    } catch (err) {
+        console.error('Erro no login Patrimonial IA:', err);
+        alert('❌ Erro de conexão ao tentar logar no Patrimonial IA. O servidor no Render pode estar iniciando — tente novamente em alguns segundos.');
+    }
+}
+
+function normalizarNomeCondominio(nome) {
+    return (nome || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\b(condominio|residencial|associacao)\b/g, '')
+        .replace(/[^a-z0-9]/g, '');
+}
+
+async function enviarRondasPatrimonial() {
+    const registrosRonda = registros.filter(r => r.modo === 'ronda');
+    if (registrosRonda.length === 0) {
+        alert('Não há registros de Rondas na fila atual para enviar.');
+        return;
+    }
+
+    const token = localStorage.getItem('patrimonial_token');
+    if (!token) {
+        alert('Faça login no Patrimonial IA nas Configurações (⚙️) antes de enviar.');
+        if (typeof abrirModalConfig === 'function') abrirModalConfig();
+        return;
+    }
+
+    const baseUrl = obterPatrimonialUrl();
+    const btn = document.getElementById('btn-enviar-patrimonial');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = 'Enviando Rondas... ⏳';
+    }
+
+    try {
+        // 1. Buscar lista de condomínios do Patrimonial IA para mapear nome -> id
+        const condRes = await fetch(`${baseUrl}/api/rondas/condominios`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (condRes.status === 401) {
+            localStorage.removeItem('patrimonial_token');
+            atualizarStatusPatrimonialUI();
+            alert('⚠️ Sua sessão no Patrimonial IA expirou. Faça login novamente nas Configurações (⚙️).');
+            if (typeof abrirModalConfig === 'function') abrirModalConfig();
+            return;
+        }
+
+        if (!condRes.ok) {
+            throw new Error(`Erro ao buscar condomínios (${condRes.status})`);
+        }
+
+        const condData = await condRes.json();
+        const listaApi = condData.condominios || [];
+        const mapaCondominios = {};
+        listaApi.forEach(c => {
+            mapaCondominios[normalizarNomeCondominio(c.nome)] = c.id;
+        });
+
+        // 2. Agrupar registros de ronda por condomínio
+        const porCondominio = {};
+        registrosRonda.forEach(r => {
+            if (!porCondominio[r.condominio]) porCondominio[r.condominio] = [];
+            porCondominio[r.condominio].push(r);
+        });
+
+        const dataRelatorio = typeof obterDataRelatorio === 'function' ? obterDataRelatorio() : new Date();
+        const dataISO = typeof formatarDataISO === 'function'
+            ? formatarDataISO(dataRelatorio)
+            : dataRelatorio.toISOString().split('T')[0];
+
+        const turno = document.getElementById('turno').value || '';
+        const isNoturno = turno.includes('Noturno');
+        const dataPlantao = `${dataISO}T${isNoturno ? '18:00:00' : '06:00:00'}`;
+        const escalaPlantao = isNoturno ? '18h às 06h' : '06h às 18h';
+        const supervisor = document.getElementById('supervisor').value || 'Não informado';
+
+        let userObj = {};
+        try { userObj = JSON.parse(localStorage.getItem('patrimonial_user') || '{}'); } catch (e) { /* ignore */ }
+        const supervisorId = userObj.id || 1;
+
+        let enviados = 0;
+        const naoMapeados = [];
+        const erros = [];
+
+        for (const condNome of Object.keys(porCondominio)) {
+            const condId = mapaCondominios[normalizarNomeCondominio(condNome)];
+            if (!condId) {
+                naoMapeados.push(condNome);
+                continue;
+            }
+
+            const regs = porCondominio[condNome].sort((a, b) => obterValorTempo(a.horario) - obterValorTempo(b.horario));
+            const linhasLog = regs.map(r => `[${r.horario}] ${r.fase} - Agente: ${r.agente}`);
+            const logBruto = `Supervisor: ${supervisor} | Turno: ${turno}\n` + linhasLog.join('\n');
+
+            const payload = {
+                condominio_id: condId,
+                data_plantao_ronda: dataPlantao,
+                escala_plantao: escalaPlantao,
+                log_ronda_bruto: logBruto,
+                supervisor_id: supervisorId,
+                relatorio_processado: `Rondas registradas via App Rondas e Paradas (${regs.length} foto(s)).`
+            };
+
+            const postRes = await fetch(`${baseUrl}/api/rondas`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (postRes.ok) {
+                enviados++;
+            } else {
+                const errData = await postRes.json().catch(() => ({}));
+                erros.push(`${condNome}: ${errData.message || postRes.status}`);
+            }
+        }
+
+        let resumo = `✅ ${enviados} condomínio(s) enviado(s) para o Patrimonial IA!`;
+        if (naoMapeados.length > 0) {
+            resumo += `\n\n⚠️ Não encontrados no Patrimonial IA:\n• ${naoMapeados.join('\n• ')}`;
+        }
+        if (erros.length > 0) {
+            resumo += `\n\n❌ Erros:\n• ${erros.join('\n• ')}`;
+        }
+        alert(resumo);
+    } catch (err) {
+        console.error('Erro ao enviar rondas para Patrimonial IA:', err);
+        alert('❌ Erro ao comunicar com o Patrimonial IA. Verifique sua conexão ou se o servidor no Render está ativo.');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '🔗 Enviar Rondas para Patrimonial IA';
+        }
+    }
+}
