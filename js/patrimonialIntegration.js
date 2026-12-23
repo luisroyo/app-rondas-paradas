@@ -59,6 +59,16 @@ async function loginPatrimonialIA() {
 
         localStorage.setItem('patrimonial_token', tokenRecebido);
         localStorage.setItem('patrimonial_user', JSON.stringify(data.user || (data.data && data.data.user) || { email }));
+
+        const lembrarEl = document.getElementById('config-patrimonial-lembrar');
+        const manterConectado = lembrarEl ? lembrarEl.checked : true;
+        localStorage.setItem('patrimonial_auto_login', manterConectado ? 'true' : 'false');
+        if (manterConectado) {
+            localStorage.setItem('patrimonial_creds', btoa(unescape(encodeURIComponent(JSON.stringify({ email, password })))));
+        } else {
+            localStorage.removeItem('patrimonial_creds');
+        }
+
         if (senhaEl) senhaEl.value = '';
         atualizarStatusPatrimonialUI();
         alert(`✅ Conectado ao Patrimonial IA como ${(data.user && data.user.username) || email}!`);
@@ -75,6 +85,56 @@ function normalizarNomeCondominio(nome) {
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/\b(condominio|residencial|associacao)\b/g, '')
         .replace(/[^a-z0-9]/g, '');
+}
+
+async function renovarOuRelogarPatrimonial(baseUrl, tokenAtual) {
+    if (tokenAtual) {
+        try {
+            const refreshRes = await fetch(`${baseUrl}/api/auth/refresh`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${tokenAtual}` }
+            });
+            if (refreshRes.ok) {
+                const refreshData = await refreshRes.json().catch(() => ({}));
+                const novoToken = refreshData.access_token || refreshData.token || (refreshData.data && (refreshData.data.access_token || refreshData.data.token));
+                if (novoToken) {
+                    localStorage.setItem('patrimonial_token', novoToken);
+                    atualizarStatusPatrimonialUI();
+                    return novoToken;
+                }
+            }
+        } catch (e) {
+            console.warn('Falha ao renovar token via /api/auth/refresh:', e);
+        }
+    }
+
+    if (localStorage.getItem('patrimonial_auto_login') === 'true') {
+        const credsRaw = localStorage.getItem('patrimonial_creds');
+        if (credsRaw) {
+            try {
+                const creds = JSON.parse(decodeURIComponent(escape(atob(credsRaw))));
+                const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: creds.email, password: creds.password })
+                });
+                if (loginRes.ok) {
+                    const loginData = await loginRes.json().catch(() => ({}));
+                    const novoToken = loginData.access_token || loginData.token || (loginData.data && (loginData.data.access_token || loginData.data.token));
+                    if (novoToken) {
+                        localStorage.setItem('patrimonial_token', novoToken);
+                        localStorage.setItem('patrimonial_user', JSON.stringify(loginData.user || (loginData.data && loginData.data.user) || { email: creds.email }));
+                        atualizarStatusPatrimonialUI();
+                        return novoToken;
+                    }
+                }
+            } catch (e) {
+                console.warn('Falha no relogin automático do Patrimonial IA:', e);
+            }
+        }
+    }
+
+    return null;
 }
 
 async function enviarPlanilhaPatrimonial(modo, endpoint, label, silencioso = false) {
@@ -119,16 +179,24 @@ async function enviarPlanilhaPatrimonial(modo, endpoint, label, silencioso = fal
             { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
         );
 
-        const formData = new FormData();
-        formData.append('file', blob, nomeArquivo);
+        const enviarComToken = async (tok) => {
+            const formData = new FormData();
+            formData.append('file', blob, nomeArquivo);
+            return fetch(`${baseUrl}${endpoint}`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${tok}` },
+                body: formData
+            });
+        };
 
-        const res = await fetch(`${baseUrl}${endpoint}`, {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${token}`
-            },
-            body: formData
-        });
+        let res = await enviarComToken(token);
+
+        if (res.status === 401) {
+            const novoToken = await renovarOuRelogarPatrimonial(baseUrl, token);
+            if (novoToken) {
+                res = await enviarComToken(novoToken);
+            }
+        }
 
         if (res.status === 401) {
             localStorage.removeItem('patrimonial_token');

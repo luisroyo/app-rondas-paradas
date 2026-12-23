@@ -213,6 +213,10 @@
                 <input type="text" id="config-patrimonial-email" placeholder="E-mail de acesso">
                 <input type="password" id="config-patrimonial-senha" placeholder="Senha" style="width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid var(--cor-borda); border-radius: 4px; font-size: 15px; background: var(--cor-painel); color: var(--cor-texto);">
             </div>
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: normal; margin-bottom: 8px; cursor: pointer;">
+                <input type="checkbox" id="config-patrimonial-lembrar" checked style="width: auto;">
+                <span>Manter conectado automaticamente neste navegador</span>
+            </label>
             <button type="button" class="btn-acao" onclick="loginPatrimonialIA()" style="background-color: #673ab7; padding: 8px 12px; font-size: 13px;">🔑 Conectar no Patrimonial IA</button>
         </div>
 
@@ -324,12 +328,12 @@ Exemplo:
 <script src="js/state.js?v=4"></script>
 <script src="js/utils.js?v=5"></script>
 <script src="js/storage.js?v=5"></script>
-<script src="js/ui.js?v=5"></script>
+<script src="js/ui.js?v=6"></script>
 <script src="js/imageService.js?v=5"></script>
 <script src="js/pdfGenerator.js?v=6"></script>
 <script src="js/excelGenerator.js?v=5"></script>
 <script src="js/googleSheetsIntegration.js?v=4"></script>
-<script src="js/patrimonialIntegration.js?v=6"></script>
+<script src="js/patrimonialIntegration.js?v=7"></script>
 <script src="js/firebaseIntegration.js?v=2"></script>
 <script src="js/main.js?v=5"></script>
 </body>

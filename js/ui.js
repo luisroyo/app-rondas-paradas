@@ -496,6 +496,10 @@ function abrirModalConfig() {
     if (patUrlEl && typeof obterPatrimonialUrl === 'function') {
         patUrlEl.value = obterPatrimonialUrl();
     }
+    const patLembrarEl = document.getElementById('config-patrimonial-lembrar');
+    if (patLembrarEl) {
+        patLembrarEl.checked = localStorage.getItem('patrimonial_auto_login') !== 'false';
+    }
     if (typeof atualizarStatusPatrimonialUI === 'function') {
         atualizarStatusPatrimonialUI();
     }
